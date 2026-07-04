@@ -1,0 +1,12 @@
+dependencies:
+  idf:
+    version: '>=5.3.1'
+  espressif/es8311: "*"
+  espressif/esp_lcd_ili9341: "*"
+  espressif/esp_hosted:
+    version: "*"
+    pre_release: true
+  espressif/esp_wifi_remote:
+    version: "*"
+  espressif/mdns:
+    version: "*"

@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ATC Tower — Communication Simulator</title>
+<style>
+/* PRESERVED VARIABLES */
+:root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-dim: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --red: #f85149;
+    --orange: #d29922;
+    --ptt-idle: #21262d;
+    --ptt-active: #da3633;
+    --ptt-busy: #9e6a03;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    -webkit-user-select: none;
+    user-select: none;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+}
+.hidden { display: none !important; }
+
+/* Radar Background for Landing Page */
+.radar-bg {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 300px; height: 300px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(210,153,34,0.1) 0%, rgba(210,153,34,0) 70%);
+    z-index: -1;
+}
+.radar-bg::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    border: 1px solid rgba(210,153,34,0.2);
+    border-radius: 50%;
+    animation: radar-pulse 3s infinite linear;
+}
+@keyframes radar-pulse {
+    0% { transform: scale(0.8); opacity: 1; }
+    100% { transform: scale(1.5); opacity: 0; }
+}
+
+/* Landing Page Typography */
+h1.title {
+    text-align: center;
+    font-size: 2rem;
+    color: var(--orange);
+    margin-top: 40px;
+    margin-bottom: 4px;
+    font-family: 'Courier New', monospace;
+    letter-spacing: 2px;
+}
+.subtitle {
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    margin-bottom: 30px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+/* Role Cards Row */
+#landingSection {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+.role-cards-container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: center;
+    flex: 1;
+    gap: 16px;
+    padding: 20px;
+}
+.role-card {
+    flex: 0 0 160px;
+    background: #0d1a2b; /* dark navy */
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+}
+.role-card:not(.disabled):active { transform: scale(0.95); }
+.role-card:not(.disabled):hover { border-color: var(--accent); }
+.role-card.disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    background: #161b22;
+}
+.role-card svg {
+    width: 64px; height: 64px;
+    fill: var(--text);
+    margin-bottom: 12px;
+}
+.role-card .role-name { font-weight: bold; font-size: 1.1rem; margin-bottom: 4px; }
+.role-card .role-sub { font-size: 0.75rem; color: var(--text-dim); }
+
+.add-flight-input {
+    width: 100%;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px;
+    border-radius: 6px;
+    text-align: center;
+    margin-bottom: 8px;
+    outline: none;
+}
+.add-flight-input:focus { border-color: var(--accent); }
+.add-flight-btn {
+    width: 100%;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    padding: 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+}
+.add-flight-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.error-msg { color: var(--red); font-size: 0.75rem; min-height: 14px; margin-top: 4px; }
+
+/* Console Top Bar */
+.top-bar {
+    display: flex;
+    align-items: center;
+    padding: 12px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+.back-btn {
+    background: none; border: none; color: var(--text-dim);
+    font-size: 1.2rem; cursor: pointer; padding: 4px 12px 4px 0;
+}
+.my-role-label {
+    font-size: 1.2rem; color: var(--orange); font-family: 'Courier New', monospace; font-weight: bold;
+}
+.status-badge {
+    margin-left: auto;
+    font-size: 0.7rem;
+    padding: 4px 8px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; gap: 4px;
+}
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+.status-dot.connected { background: var(--green); }
+.status-dot.connecting { background: var(--orange); animation: pulse 1s infinite; }
+
+/* Roster Strip */
+.roster-strip {
+    display: flex; gap: 12px; padding: 12px 16px;
+    background: rgba(22, 27, 34, 0.5);
+    overflow-x: auto;
+}
+.roster-item { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; }
+.roster-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
+.roster-dot.me { background: var(--green); }
+.roster-dot.on-air { background: var(--red); animation: pulse 0.8s infinite; }
+
+/* Banner / Toast */
+.banner {
+    background: var(--ptt-busy); color: #fff; text-align: center; padding: 8px;
+    font-weight: bold; font-size: 0.9rem;
+}
+.toast {
+    position: fixed; top: 20%; left: 50%; transform: translateX(-50%);
+    background: var(--red); color: white; padding: 10px 20px; border-radius: 8px;
+    font-weight: bold; z-index: 1000; opacity: 0; transition: opacity 0.2s; pointer-events: none;
+}
+.toast.show { opacity: 1; }
+
+/* PTT Cards */
+.console-body {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px; gap: 20px;
+}
+.ptt-card {
+    width: 100%; max-width: 380px;
+    background: var(--ptt-idle);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    text-align: center;
+    cursor: pointer;
+    user-select: none; touch-action: none;
+    transition: all 0.1s;
+}
+.ptt-card.locked { opacity: 0.4; cursor: not-allowed; border-color: var(--border) !important; background: var(--ptt-idle) !important; box-shadow: none !important; }
+.ptt-card.no-target { opacity: 0.4; cursor: not-allowed; border-color: var(--border) !important; background: var(--ptt-idle) !important; box-shadow: none !important; }
+.ptt-card.active {
+    background: var(--ptt-active);
+    border-color: var(--red);
+    transform: scale(1.02);
+    box-shadow: 0 0 20px rgba(248, 81, 73, 0.4);
+}
+.ptt-card-title { font-size: 1.4rem; font-weight: bold; margin-bottom: 8px; }
+.ptt-card-sub { font-size: 0.9rem; color: var(--text-dim); }
+.ptt-target-select {
+    margin-top: 12px; width: 100%; padding: 8px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px;
+    font-size: 0.9rem;
+}
+
+/* Comm Log */
+.log-section {
+    margin: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+}
+.log-section h3 { font-size: 0.75rem; color: var(--text-dim); margin-bottom: 6px; }
+#log {
+    font-family: 'Courier New', monospace; font-size: 0.7rem; color: var(--text-dim);
+    max-height: 120px; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+    display: flex; flex-direction: column;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+
+svg {
+    pointer-events: none;
+}
+
+.icon-tower path { fill: currentColor; }
+.icon-plane path { fill: currentColor; }
+
+/* Meters */
+.meters-section {
+    display: flex; gap: 20px; justify-content: center; margin-top: 10px; margin-bottom: -10px;
+}
+.meter-box {
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+    background: var(--surface); display: flex; flex-direction: column; align-items: center;
+    width: 140px;
+}
+.meter-label { font-size: 0.8rem; color: var(--text-dim); margin-bottom: 8px; font-weight: bold; }
+.meter-bars { display: flex; gap: 2px; align-items: flex-end; height: 40px; width: 100%; justify-content: center; }
+.meter-bar { width: 4px; background: var(--ptt-idle); transition: background 0.1s, height 0.1s; height: 10%; }
+</style>
+</head>
+<body>
+
+<!-- Toast Notification -->
+<div id="toast" class="toast">Channel busy</div>
+
+<!-- Landing Page -->
+<div id="landingSection">
+    <div style="position: relative; overflow: hidden; padding: 20px 0;">
+        <div class="radar-bg"></div>
+        <h1 class="title">ATC RADIO</h1>
+        <div class="subtitle">Communication Simulator</div>
+    </div>
+    
+    <div class="role-cards-container" id="roleCardsContainer">
+        <!-- Rendered via JS -->
+    </div>
+</div>
+
+<!-- Console Page -->
+<div id="consoleSection" class="hidden">
+    <div class="top-bar">
+        <button class="back-btn" onclick="leaveConsole()">&#8592;</button>
+        <div class="my-role-label" id="myRoleLabel">ROLE</div>
+        <div class="status-badge">
+            <div class="status-dot" id="statusDot"></div>
+            <span id="statusText">Disconnected</span>
+        </div>
+    </div>
+    
+    <div class="roster-strip" id="rosterStrip">
+        <!-- Rendered via JS -->
+    </div>
+    
+
+    <div id="txBanner" class="banner hidden"></div>
+    
+    <div class="meters-section" id="metersSection">
+        <div class="meter-box">
+            <div class="meter-label">MIC</div>
+            <div class="meter-bars" id="micMeterBars"></div>
+        </div>
+        <div class="meter-box">
+            <div class="meter-label">SPK</div>
+            <div class="meter-bars" id="spkMeterBars"></div>
+        </div>
+    </div>
+
+    
+    <div class="console-body" id="consoleBody">
+        <!-- PTT Cards Rendered via JS -->
+    </div>
+    
+    <div class="log-section">
+        <h3>Comm Log</h3>
+        <div id="log"></div>
+    </div>
+</div>
+
+<script>
+/* ============================================================
+   ATC Tower Browser Client — Inline JavaScript
+   ============================================================ */
+
+/* ---------- State ---------- */
+let ws = null;
+let myRole = null;
+let roster = [];
+let transmitLockBy = null;
+let isTransmitting = false;
+let txTarget = null;
+let pttRequested = false; 
+
+/* Audio capture */
+let audioCtx = null;
+let mediaStream = null;
+let scriptNode = null;
+let audioSeqNum = 0;
+
+/* Audio playback */
+let playbackCtx = null;
+let nextPlayTime = 0;
+let myNumericId = 0;
+
+/* ---------- Logging ---------- */
+function logComm(by, calling, timestamp, duration_ms) {
+    const el = document.getElementById('log');
+    const d = new Date(timestamp);
+    const h = String(d.getHours()).padStart(2, '0');
+    const m = String(d.getMinutes()).padStart(2, '0');
+    const s = String(d.getSeconds()).padStart(2, '0');
+    const tsStr = `${h}:${m}:${s}`;
+    
+    const durSec = (duration_ms / 1000).toFixed(1);
+    const msg = `[${tsStr}] ${by} → ${calling} (${durSec}s)`;
+    
+    const div = document.createElement('div');
+    div.textContent = msg;
+    
+    // prepending to keep newest at top
+    el.insertBefore(div, el.firstChild);
+}
+
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => { t.classList.remove('show'); }, 1500);
+}
+
+/* ---------- WebSocket connection ---------- */
+function connect() {
+    const host = location.host || '192.168.4.1';
+    const scheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    const url = scheme + host + '/ws';
+    updateStatus('connecting');
+
+    ws = new WebSocket(url);
+    ws.binaryType = 'arraybuffer';
+
+    ws.onopen = function() {
+        updateStatus('connected');
+    };
+
+    ws.onclose = function() {
+        updateStatus('disconnected');
+        ws = null;
+        setTimeout(connect, 3000);
+    };
+
+    ws.onerror = function(e) {
+        // error
+    };
+
+    ws.onmessage = function(evt) {
+        if (typeof evt.data === 'string') {
+            try {
+                handleControlMessage(JSON.parse(evt.data));
+            } catch(e) {}
+        } else {
+            console.log("[TRACE] ws.onmessage binary frame received, calling handleAudioFrame, current typeof:", typeof handleAudioFrame);
+            handleAudioFrame(evt.data);
+        }
+    };
+}
+
+function updateStatus(state) {
+    const dot = document.getElementById('statusDot');
+    const text = document.getElementById('statusText');
+    if(dot && text) {
+        dot.className = 'status-dot ' + state;
+        if (state === 'connected') text.textContent = 'Connected';
+        else if (state === 'connecting') text.textContent = 'Connecting...';
+        else text.textContent = 'Disconnected';
+    }
+}
+
+/* ---------- Control messages ---------- */
+function handleControlMessage(msg) {
+    switch (msg.type) {
+        case 'join_ok':
+            myRole = msg.role;
+            if (msg.numeric_id !== undefined) {
+                myNumericId = msg.numeric_id;
+            }
+            document.getElementById('myRoleLabel').textContent = myRole;
+            document.getElementById('landingSection').classList.add('hidden');
+            document.getElementById('consoleSection').classList.remove('hidden');
+            renderConsole();
+            renderRosterStrip();
+            break;
+
+        case 'join_taken':
+            let addError = document.getElementById('addFlightError');
+            if(addError) {
+                if (msg.role === 'TOWER') {
+                    addError.textContent = "TOWER is already active";
+                } else {
+                    addError.textContent = "Flight " + msg.role + " is already active";
+                }
+                let addBtn = document.getElementById('addFlightBtn');
+                let addInp = document.getElementById('addFlightInput');
+                if(addBtn) addBtn.disabled = false;
+                if(addInp) addInp.disabled = false;
+            }
+            break;
+
+        case 'roster_update':
+            roster = msg.roster || [];
+            if (document.getElementById('landingSection').classList.contains('hidden') === false) {
+                renderLandingCards();
+            } else {
+                renderRosterStrip();
+                renderConsole(); 
+            }
+            break;
+
+        case 'transmit_start':
+            if (msg.by === myRole) {
+                isTransmitting = true;
+                const card = document.querySelector(`.ptt-card[data-target="${msg.calling}"]`);
+                if (card) card.classList.add('active');
+            } else {
+                transmitLockBy = msg.by;
+                const banner = document.getElementById('txBanner');
+                if(banner) {
+                    banner.textContent = `${msg.by} transmitting...`;
+                    banner.classList.remove('hidden');
+                }
+                document.querySelectorAll('.ptt-card').forEach(c => c.classList.add('locked'));
+            }
+            break;
+
+        case 'transmit_stop':
+            if (msg.by === myRole) {
+                isTransmitting = false;
+                document.querySelectorAll('.ptt-card').forEach(c => c.classList.remove('active'));
+            } else if (msg.by === transmitLockBy) {
+                transmitLockBy = null;
+                const banner = document.getElementById('txBanner');
+                if(banner) banner.classList.add('hidden');
+                document.querySelectorAll('.ptt-card').forEach(c => c.classList.remove('locked'));
+            }
+            break;
+
+        case 'ptt_denied':
+            if (msg.reason === 'channel_busy') {
+                showToast("Channel busy");
+                pttRequested = false;
+            }
+            break;
+
+        case 'comm_log':
+            logComm(msg.by, msg.calling, msg.timestamp, msg.duration_ms);
+            break;
+            
+        case 'JOINED':
+            myNumericId = msg.numeric_id;
+            break;
+    }
+}
+
+/* ---------- Rendering ---------- */
+function renderLandingCards() {
+    const container = document.getElementById('roleCardsContainer');
+    if(!container) return;
+    container.innerHTML = '';
+    
+    // TOWER card
+    let towerActive = roster.find(r => r.role === 'TOWER' && r.online);
+    const towerCard = document.createElement('div');
+    towerCard.className = 'role-card' + (towerActive ? ' disabled' : '');
+    towerCard.innerHTML = `
+        <svg viewBox="0 0 24 24"><path d="M12,2L10,4H14L12,2M11,5V9H13V5H11M6,10V12H18V10H6M8,13V15H16V13H8M10,16V18H14V16H10M11,19V22H13V19H11Z" /></svg>
+        <div class="role-name">TOWER</div>
+        <div class="role-sub">${towerActive ? 'Occupied' : 'Air Traffic Control'}</div>
+    `;
+    if (!towerActive) {
+        towerCard.onclick = () => doJoinRole('TOWER');
+    }
+    container.appendChild(towerCard);
+    
+    // Flight cards
+    roster.forEach(r => {
+        if (r.role === 'TOWER' || !r.online) return;
+        const card = document.createElement('div');
+        card.className = 'role-card disabled'; 
+        card.innerHTML = `
+            <svg viewBox="0 0 24 24"><path d="M21,16V14L13,9V3.5A1.5,1.5 0 0,0 11.5,2A1.5,1.5 0 0,0 10,3.5V9L2,14V16L10,13.5V19L8,20.5V22L11.5,21L15,22V20.5L13,19V13.5L21,16Z" /></svg>
+            <div class="role-name">${r.role}</div>
+            <div class="role-sub">Active Flight</div>
+        `;
+        container.appendChild(card);
+    });
+    
+    // Add Flight card
+    const addCard = document.createElement('div');
+    addCard.className = 'role-card';
+    addCard.style.justifyContent = 'flex-start';
+    addCard.innerHTML = `
+        <div style="font-weight:bold; margin-bottom:12px;">+ Add Flight</div>
+        <input type="text" id="addFlightInput" class="add-flight-input" placeholder="Flight No.">
+        <button id="addFlightBtn" class="add-flight-btn">JOIN</button>
+        <div id="addFlightError" class="error-msg"></div>
+    `;
+    container.appendChild(addCard);
+    
+    const addBtn = document.getElementById('addFlightBtn');
+    if(addBtn) {
+        addBtn.onclick = () => {
+            const inp = document.getElementById('addFlightInput');
+            const val = inp ? inp.value.trim() : "";
+            if (val) {
+                inp.disabled = true;
+                addBtn.disabled = true;
+                const err = document.getElementById('addFlightError');
+                if(err) err.textContent = "";
+                doJoinRole(val);
+            }
+        };
+    }
+}
+
+function renderRosterStrip() {
+    const strip = document.getElementById('rosterStrip');
+    if(!strip) return;
+    strip.innerHTML = '';
+    roster.forEach(r => {
+        if (!r.online) return;
+        const isMe = (r.role === myRole);
+        const item = document.createElement('div');
+        item.className = 'roster-item';
+        item.innerHTML = `<div class="roster-dot ${isMe ? 'me' : ''}"></div>${r.role}`;
+        strip.appendChild(item);
+    });
+}
+
+function renderConsole() {
+    const body = document.getElementById('consoleBody');
+    if(!body) return;
+    body.innerHTML = '';
+    
+    if (myRole === 'TOWER') {
+        const nonTower = roster.filter(r => r.role !== 'TOWER' && r.online);
+        const card1 = document.createElement('div');
+        card1.className = 'ptt-card' + (nonTower.length === 0 ? ' no-target' : '');
+        card1.dataset.targetType = 'dropdown';
+        
+        let selHtml = '';
+        if (nonTower.length === 0) {
+            selHtml = `<div style="font-size:0.8rem;color:var(--text-dim);margin-top:12px;">No flights active</div>`;
+        } else {
+            selHtml = `<select class="ptt-target-select" id="callFlightSelect">`;
+            nonTower.forEach(r => {
+                selHtml += `<option value="${r.role}">${r.role}</option>`;
+            });
+            selHtml += `</select>`;
+        }
+        
+        card1.innerHTML = `
+            <div class="ptt-card-title">CALL FLIGHT</div>
+            <div class="ptt-card-sub">Hold to Talk</div>
+            ${selHtml}
+        `;
+        body.appendChild(card1);
+        
+        const card2 = document.createElement('div');
+        card2.className = 'ptt-card';
+        card2.dataset.target = 'ALL';
+        card2.innerHTML = `
+            <div class="ptt-card-title">BROADCAST ALL</div>
+            <div class="ptt-card-sub">Hold to Talk</div>
+        `;
+        body.appendChild(card2);
+        
+    } else {
+        const card1 = document.createElement('div');
+        card1.className = 'ptt-card';
+        card1.dataset.target = 'TOWER';
+        card1.innerHTML = `
+            <div class="ptt-card-title">CALL TOWER</div>
+            <div class="ptt-card-sub">Hold to Talk</div>
+        `;
+        body.appendChild(card1);
+        
+        const otherFlights = roster.filter(r => r.role !== 'TOWER' && r.role !== myRole && r.online);
+        const card2 = document.createElement('div');
+        card2.className = 'ptt-card' + (otherFlights.length === 0 ? ' no-target' : '');
+        card2.dataset.targetType = 'dropdown';
+        
+        let selHtml = '';
+        if (otherFlights.length === 0) {
+            selHtml = `<div style="font-size:0.8rem;color:var(--text-dim);margin-top:12px;">No other flights</div>`;
+        } else {
+            selHtml = `<select class="ptt-target-select" id="callFlightSelect">`;
+            otherFlights.forEach(r => {
+                selHtml += `<option value="${r.role}">${r.role}</option>`;
+            });
+            selHtml += `</select>`;
+        }
+        card2.innerHTML = `
+            <div class="ptt-card-title">CALL FLIGHT</div>
+            <div class="ptt-card-sub">Hold to Talk</div>
+            ${selHtml}
+        `;
+        body.appendChild(card2);
+        
+        const card3 = document.createElement('div');
+        card3.className = 'ptt-card';
+        card3.dataset.target = 'ALL';
+        card3.innerHTML = `
+            <div class="ptt-card-title">BROADCAST ALL</div>
+            <div class="ptt-card-sub">Hold to Talk</div>
+        `;
+        body.appendChild(card3);
+    }
+    
+    document.querySelectorAll('.ptt-card').forEach(card => {
+        card.addEventListener('mousedown', pttDown);
+        card.addEventListener('touchstart', pttDown, { passive: false });
+        
+        card.addEventListener('mouseup', pttUp);
+        card.addEventListener('touchend', pttUp, { passive: false });
+        card.addEventListener('mouseleave', pttUp);
+        card.addEventListener('touchcancel', pttUp, { passive: false });
+        
+        const sel = card.querySelector('select');
+        if (sel) {
+            sel.addEventListener('mousedown', (e) => e.stopPropagation());
+            sel.addEventListener('touchstart', (e) => e.stopPropagation(), {passive:false});
+        }
+    });
+
+    if (transmitLockBy) {
+        document.querySelectorAll('.ptt-card').forEach(c => c.classList.add('locked'));
+    } else if (isTransmitting && txTarget) {
+        let card = document.querySelector(`.ptt-card[data-target="${txTarget}"]`);
+        if (!card) {
+            document.querySelectorAll('.ptt-card').forEach(c => {
+                if (c.dataset.targetType === 'dropdown') card = c;
+            });
+            if (card) {
+                card.dataset.target = txTarget;
+                let sel = card.querySelector('select');
+                if (sel) sel.value = txTarget;
+            }
+        }
+        if (card) card.classList.add('active');
+    }
+}
+
+function doJoinRole(role) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    let finalRole = role;
+    if (!finalRole.startsWith("GUEST_")) {
+        finalRole = "GUEST_" + finalRole;
+    }
+    ws.send(JSON.stringify({ type: 'join', role: finalRole }));
+}
+
+function leaveConsole() {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'leave' }));
+    }
+    myRole = null;
+    document.getElementById('consoleSection').classList.add('hidden');
+    document.getElementById('landingSection').classList.remove('hidden');
+    renderLandingCards(); 
+}
+
+/* ---------- PTT Interaction ---------- */
+function pttDown(e) {
+    if (e) e.preventDefault();
+    if (transmitLockBy || isTransmitting || this.classList.contains('locked') || this.classList.contains('no-target')) return;
+    
+    let target = this.dataset.target;
+    if (this.dataset.targetType === 'dropdown') {
+        const sel = this.querySelector('select');
+        if (sel) target = sel.value;
+    }
+    
+    if (!target) return;
+    
+    txTarget = target;
+    pttRequested = true;
+    
+    this.dataset.target = target;
+    
+    if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'ptt_start', calling: target }));
+    }
+    startAudioCapture();
+}
+
+function pttUp(e) {
+    if(e) e.preventDefault();
+    if (!pttRequested) return;
+    
+    pttRequested = false;
+    
+    if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'ptt_stop' }));
+    }
+    stopTransmitting(); 
+}
+
+function stopTransmitting() {
+    stopAudioCapture();
+    isTransmitting = false;
+}
+
+/* ---------- Audio capture (Web Audio API) ---------- */
+const TARGET_SAMPLE_RATE = 8000;
+const MAX_SCHEDULE_AHEAD = 0.25; // seconds
+const SCRIPT_BUFFER_SIZE = 4096;
+
+async function startAudioCapture() {
+    try {
+        if (!mediaStream) {
+            mediaStream = await navigator.mediaDevices.getUserMedia({
+                audio: {
+                    echoCancellation: true,
+                    noiseSuppression: true,
+                    autoGainControl: true,
+                    sampleRate: { ideal: TARGET_SAMPLE_RATE }
+                }
+            });
+        }
+
+        if(!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)({
+                sampleRate: TARGET_SAMPLE_RATE
+            });
+        }
+
+        const source = audioCtx.createMediaStreamSource(mediaStream);
+
+        if(!scriptNode) {
+            scriptNode = audioCtx.createScriptProcessor(SCRIPT_BUFFER_SIZE, 1, 1);
+            scriptNode.onaudioprocess = function(e) {
+                if (!isTransmitting || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+                const input = e.inputBuffer.getChannelData(0);
+                const numSamples = input.length;
+
+                const ratio = audioCtx.sampleRate / TARGET_SAMPLE_RATE;
+                const outLen = Math.floor(numSamples / ratio);
+
+                const pcm = new Int16Array(outLen);
+                for (let i = 0; i < outLen; i++) {
+                    const srcIdx = Math.floor(i * ratio);
+                    let s = input[srcIdx];
+                    s = Math.max(-1, Math.min(1, s));
+                    pcm[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                }
+
+                const headerAndPayload = new ArrayBuffer(8 + pcm.byteLength);
+                const view = new DataView(headerAndPayload);
+
+                view.setUint8(0, 0);                    
+                let myNumId = (typeof myNumericId !== 'undefined') ? myNumericId : 0;
+                view.setUint8(1, myNumId);              
+                view.setUint16(2, audioSeqNum & 0xFFFF, true);  
+                view.setUint32(4, 0);                           
+
+                new Int16Array(headerAndPayload, 8).set(pcm);
+
+                ws.send(headerAndPayload);
+                audioSeqNum++;
+            };
+        }
+
+        source.connect(scriptNode);
+        scriptNode.connect(audioCtx.destination);
+
+    } catch (err) {
+        console.error('Mic access failed: ' + err.message);
+    }
+}
+
+function stopAudioCapture() {
+    if (scriptNode) {
+        scriptNode.disconnect();
+        scriptNode = null;
+    }
+    if (audioCtx) {
+        audioCtx.close();
+        audioCtx = null;
+    }
+}
+
+/* ---------- Audio playback ---------- */
+function handleAudioFrame(data) {
+    console.log("[TRACE] original handleAudioFrame called, byteLength=", data.byteLength);
+    if (data.byteLength < 8) return;
+
+    const view = new DataView(data);
+    const senderNum = view.getUint8(1);
+    
+    let myNumId = (typeof myNumericId !== 'undefined') ? myNumericId : 0;
+    if (senderNum === myNumId) return; 
+
+    const pcmData = new Int16Array(data, 8);
+    if (pcmData.length === 0) return;
+
+    console.log("[TRACE] handleAudioFrame passed early-return checks, senderNum=", senderNum, "myNumId=", myNumId, "pcmData.length=", pcmData.length);
+    if (!playbackCtx) {
+        playbackCtx = new (window.AudioContext || window.webkitAudioContext)({
+            sampleRate: TARGET_SAMPLE_RATE
+        });
+        nextPlayTime = 0;
+        console.log("playbackCtx state before resume:", playbackCtx.state);
+        playbackCtx.resume();
+        console.log("playbackCtx state after resume:", playbackCtx.state);
+    }
+
+    const audioBuffer = playbackCtx.createBuffer(1, pcmData.length, TARGET_SAMPLE_RATE);
+    const channelData = audioBuffer.getChannelData(0);
+    for (let i = 0; i < pcmData.length; i++) {
+        channelData[i] = pcmData[i] / (pcmData[i] < 0 ? 0x8000 : 0x7FFF);
+    }
+
+    const source = playbackCtx.createBufferSource();
+    source.buffer = audioBuffer;
+    source.connect(playbackCtx.destination);
+
+    const now = playbackCtx.currentTime;
+    if (nextPlayTime < now || nextPlayTime > now + MAX_SCHEDULE_AHEAD) {
+        nextPlayTime = now + 0.01;
+    }
+    playbackCtx.resume();
+    source.start(nextPlayTime);
+    nextPlayTime += audioBuffer.duration;
+}
+
+
+/* ---------- Audio Meters ---------- */
+let alwaysOnMicCtx = null;
+let micAnalyser = null;
+let micDataArray = null;
+
+let spkPeak = 0;
+let lastSpkTime = 0;
+
+function initMeters() {
+    console.log("[TRACE] initMeters() called");
+    const micBars = document.getElementById('micMeterBars');
+    const spkBars = document.getElementById('spkMeterBars');
+    if (!micBars || !spkBars) return;
+    micBars.innerHTML = '';
+    spkBars.innerHTML = '';
+    for (let i = 0; i < 20; i++) {
+        const b1 = document.createElement('div'); b1.className = 'meter-bar';
+        micBars.appendChild(b1);
+        const b2 = document.createElement('div'); b2.className = 'meter-bar';
+        spkBars.appendChild(b2);
+    }
+    
+    // Always-on mic for visualizer
+    if (!alwaysOnMicCtx) {
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+            alwaysOnMicCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const source = alwaysOnMicCtx.createMediaStreamSource(stream);
+            micAnalyser = alwaysOnMicCtx.createAnalyser();
+            micAnalyser.fftSize = 256;
+            source.connect(micAnalyser);
+            micDataArray = new Uint8Array(micAnalyser.frequencyBinCount);
+            requestAnimationFrame(updateMeters);
+        }).catch(err => {
+            console.warn("Meter mic denied/error:", err);
+            requestAnimationFrame(updateMeters);
+        });
+    } else {
+        requestAnimationFrame(updateMeters);
+    }
+}
+
+function getColorForLevel(n) {
+    if (n < 0.5) return `rgb(${Math.floor(n*2*255)}, 255, 0)`; // Green to Yellow
+    return `rgb(255, ${Math.floor((1.0 - (n-0.5)*2)*255)}, 0)`; // Yellow to Red
+}
+
+let lastDrawTime = 0;
+function updateMeters(timestamp) {
+    if (timestamp - lastDrawTime > 100) {
+        lastDrawTime = timestamp;
+        
+        let micLvl = 0;
+        if (micAnalyser && micDataArray) {
+            micAnalyser.getByteFrequencyData(micDataArray);
+            let sum = 0;
+            for(let i=0; i<micDataArray.length; i++) sum += micDataArray[i];
+            micLvl = (sum / micDataArray.length) / 255.0;
+            micLvl = micLvl * 1.5; // Boost
+            if (micLvl > 1.0) micLvl = 1.0;
+        }
+        
+        if (performance.now() - lastSpkTime > 500) {
+            spkPeak *= 0.8; 
+            if (spkPeak < 0.05) spkPeak = 0;
+        } else {
+            spkPeak *= 0.9;
+        }
+
+        const micBars = document.getElementById('micMeterBars');
+        const spkBars = document.getElementById('spkMeterBars');
+        if (micBars && spkBars && micBars.children.length === 20 && spkBars.children.length === 20) {
+            const micChildren = micBars.children;
+            const spkChildren = spkBars.children;
+            for (let i = 0; i < 20; i++) {
+                const thresh = (i + 1) / 20.0;
+                
+                if (micLvl >= thresh) {
+                    micChildren[i].style.height = '80%';
+                    micChildren[i].style.background = getColorForLevel(thresh);
+                } else {
+                    micChildren[i].style.height = '10%';
+                    micChildren[i].style.background = 'var(--ptt-idle)';
+                }
+                
+                if (spkPeak >= thresh) {
+                    spkChildren[i].style.height = '80%';
+                    spkChildren[i].style.background = getColorForLevel(thresh);
+                } else {
+                    spkChildren[i].style.height = '10%';
+                    spkChildren[i].style.background = 'var(--ptt-idle)';
+                }
+            }
+        }
+    }
+    requestAnimationFrame(updateMeters);
+}
+
+// Intercept handleAudioFrame to extract peak
+const originalHandleAudioFrame = handleAudioFrame;
+console.log("[TRACE] handleAudioFrame wrapper installed, original captured:", typeof originalHandleAudioFrame);
+handleAudioFrame = function(data) {
+    console.log("[TRACE] WRAPPED handleAudioFrame called");
+    originalHandleAudioFrame(data);
+    
+    if (data.byteLength >= 8) {
+        const pcmData = new Int16Array(data, 8);
+        let maxVal = 0;
+        for (let i=0; i<pcmData.length; i++) {
+            let v = Math.abs(pcmData[i]);
+            if (v > maxVal) maxVal = v;
+        }
+        let peak = maxVal / 32767.0;
+        if (peak > spkPeak) spkPeak = peak;
+        lastSpkTime = performance.now();
+    }
+};
+
+// Call initMeters when entering console
+const originalDoJoinRole = doJoinRole;
+doJoinRole = function(role) {
+    console.log("[TRACE] WRAPPED doJoinRole called with role:", role);
+    originalDoJoinRole(role);
+    initMeters();
+};
+
+/* ---------- Initial Render & Connect ---------- */
+console.log("[TRACE] script reached bottom, about to call connect(). Current handleAudioFrame typeof:", typeof handleAudioFrame, "current doJoinRole typeof:", typeof doJoinRole);
+renderLandingCards();
+connect();
+</script>
+</body>
+</html>

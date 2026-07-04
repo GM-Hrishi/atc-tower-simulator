@@ -1,0 +1,79 @@
+# =============================================================================
+# Tower Control Flight — sdkconfig.defaults
+# =============================================================================
+# CRITICAL: CONFIG_FREERTOS_HZ must be 1000. At HZ=100, pdMS_TO_TICKS(5)
+# truncates to 0 ticks, causing a watchdog-triggering infinite-spin bug.
+CONFIG_FREERTOS_HZ=1000
+
+# Enable WebSocket support in esp_http_server (required for /ws endpoint)
+CONFIG_HTTPD_WS_SUPPORT=y
+
+# Increase max request header length for WebSocket upgrade headers
+CONFIG_LWIP_MAX_SOCKETS=20
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+
+# Increase max URI handlers (we have GET / and /ws at minimum)
+CONFIG_HTTPD_MAX_URI_HANDLERS=8
+
+# ---- Chip revision: ESP32-P4 rev v1.0 (Waveshare board confirmed) ----
+# Rev <3.0 and >=3.0 are mutually exclusive silicon tapes — must enable
+# SELECTS_REV_LESS_V3 to unlock the REV_MIN_100 choice.
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+CONFIG_ESP32P4_REV_MIN_100=y
+
+# ---- Flash size: 16MB (physical chip is 16384k per esptool detection) ----
+# Without this, binary image header says 2MB and the warning
+#   "Detected size(16384k) larger than the size in the binary image header(2048k)"
+# is emitted at boot. More importantly, partition offsets are wrong.
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+
+# ---- PSRAM / SPIRAM: 32MB in-package on Waveshare ESP32-P4-WIFI6-Nano ----
+# This board has 32MB HEX PSRAM stacked in the ESP32-P4 package.
+# Without CONFIG_SPIRAM=y, the heap has NO access to external RAM and the
+# ESP-Hosted SDIO mempool (~50 KiB of DMA-capable buffers) exhausts internal
+# SRAM during bus_init_internal() → sdio_mempool_create(), causing:
+#   E (430) HS_MP: mempool create failed: no mem
+#   assert failed: sdio_mempool_create sdio_drv.c:255 (buf_mp_g)
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_SPEED_200M=y
+
+# Let ESP-Hosted allocate transport buffers from PSRAM first, falling back
+# to internal RAM. This is the intended configuration for ESP32-P4 per the
+# esp_hosted Kconfig help text. Requires CONFIG_SPIRAM=y (otherwise this
+# option is silently ignored due to "depends on SPIRAM" in Kconfig).
+CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM=y
+
+# ---- ESP-Hosted SDIO queue sizes: reduce from default 20 to 10 ----
+# Per esp_hosted docs/performance_optimization.md: "CONFIG_ESP_HOSTED_SDIO_TX_Q_SIZE=10 # Default: 20"
+# and per the official example at examples/host_transport_config/sdkconfig.defaults.
+# This project doesn't need high WiFi throughput — it sends small JSON control
+# messages and 776-byte audio frames. Reducing queue depth cuts the mempool
+# from 31 × 1536B = ~48KiB to 21 × 1536B = ~32KiB, providing additional margin.
+CONFIG_ESP_HOSTED_SDIO_TX_Q_SIZE=10
+CONFIG_ESP_HOSTED_SDIO_RX_Q_SIZE=10
+
+# Use custom partition table for larger binary size (due to mbedTLS)
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_FILENAME="partitions.csv"
+
+# Increase main task stack size for HTTPS/mbedTLS usage
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
+
+# Enable session tickets for mbedTLS
+CONFIG_ESP_TLS_SERVER_SESSION_TICKETS=y
+CONFIG_MBEDTLS_SSL_CACHE_MAX_ENTRIES=15
+
+# ---- SPIRAM heap integration ----
+# Allow heap allocator to use PSRAM (required for CONFIG_SPIRAM to be useful)
+CONFIG_SPIRAM_USE_MALLOC=y
+# Allow FreeRTOS task stacks to reside in external PSRAM
+CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY=y
+
+# ---- mbedTLS TLS buffer sizing ----
+# Use asymmetric buffer sizes: 16 KiB RX (required by TLS spec for server hello),
+# 4 KiB TX (sufficient for our JSON/WebSocket responses). Saves ~12 KiB vs symmetric.
+# Without CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN=y these values are ignored.
+CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN=y
+CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=16384
+CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=4096

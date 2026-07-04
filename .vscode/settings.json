@@ -1,0 +1,16 @@
+{
+  "idf.currentSetup": "__ATC_LOCAL_PATH_1__",
+  "idf.openOcdConfigs": [
+    "board/esp32p4-builtin.cfg"
+  ],
+  "idf.customExtraVars": {
+    "IDF_TARGET": "esp32p4"
+  },
+  "clangd.path": "__ATC_LOCAL_PATH_2__",
+  "clangd.arguments": [
+    "--background-index",
+    "--query-driver=**",
+    "--compile-commands-dir=${workspaceFolder}/build"
+  ],
+  "idf.portWin": "__ATC_COM_PORT__"
+}
